@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
 import MessageReader from '@/components/MessageReader.vue'
+import InboxSwitcher from '@/components/InboxSwitcher.vue'
 
 const z = useZorail()
 const { state } = z
@@ -24,7 +25,7 @@ watch(address, (a) => { if (a) z.enterInbox(a) }, { immediate: true })
       <Tip label="Back to inboxes" side="bottom">
         <Button variant="ghost" size="icon-sm" @click="z.closeInbox()"><ArrowLeft /></Button>
       </Tip>
-      <span class="ml-1 truncate font-mono text-[13px]">{{ state.inbox }}</span>
+      <InboxSwitcher class="ml-0.5" />
       <span class="flex-1" />
       <Tip :label="state.waiting ? 'Waiting…' : 'Wait for next message (w)'" side="bottom">
         <Button variant="ghost" size="icon-sm" :disabled="state.waiting" @click="z.waitForNext(state.inbox)">

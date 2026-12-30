@@ -28,6 +28,7 @@ function onKey(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette.value?.show(); return }
   if (palette.value?.isOpen?.()) return
   if (e.key === 'Escape') {
+    if (state.switcherOpen) { state.switcherOpen = false; return }
     if (state.current) { state.current = null; return }
     if (state.inbox) { z.closeInbox(); return }
   }
@@ -39,6 +40,7 @@ function onKey(e: KeyboardEvent) {
     case ',': e.preventDefault(); z.setSection('settings'); break
     case 'g': e.preventDefault(); newAddress(); break
     case 'w': e.preventDefault(); if (state.inbox) z.waitForNext(state.inbox); break
+    case 'i': e.preventDefault(); if (state.inbox) state.switcherOpen = true; break
     case 'j': e.preventDefault(); openAt(Math.min((sel.value < 0 ? -1 : sel.value) + 1, state.messages.length - 1)); break
     case 'k': e.preventDefault(); openAt(Math.max((sel.value < 0 ? 1 : sel.value) - 1, 0)); break
     case 'Enter': if (sel.value >= 0) openAt(sel.value); break

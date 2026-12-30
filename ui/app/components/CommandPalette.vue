@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import {
   Search, Sparkles, RefreshCw, CircleDot, Image, ImageOff, SunMoon,
   Settings2, Trash2, Mail, ArrowRight, CornerDownLeft, ArrowUpDown,
-  UserCog, KeyRound, Hourglass, Forward,
+  UserCog, KeyRound, Hourglass, Forward, Pin,
 } from 'lucide-vue-next'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 
@@ -41,12 +41,20 @@ const base = computed<Cmd[]>(() => {
   return cmds
 })
 
-const inboxCmds = computed<Cmd[]>(() =>
-  state.inboxes.map((ib) => ({
+// Your saved inboxes (pinned + recently opened) come first, then every other
+// inbox the server knows about.
+const inboxCmds = computed<Cmd[]>(() => {
+  const saved = z.savedInboxes()
+  const mine = saved.map((inbox) => ({
+    id: 'inbox:' + inbox, icon: z.isPinned(inbox) ? Pin : Mail, title: inbox,
+    sub: z.inboxCount(inbox) + ' msg', group: 'your inboxes', run: () => z.openInbox(inbox),
+  }))
+  const rest = state.inboxes.filter((ib) => !saved.includes(ib.inbox)).map((ib) => ({
     id: 'inbox:' + ib.inbox, icon: Mail, title: ib.inbox, sub: ib.message_count + ' msg', group: 'inboxes',
     run: () => z.openInbox(ib.inbox),
-  })),
-)
+  }))
+  return [...mine, ...rest]
+})
 
 const all = computed(() => [...base.value, ...inboxCmds.value])
 
@@ -65,7 +73,7 @@ const filtered = computed(() => {
 })
 
 const groups = computed(() => {
-  const order = ['open', 'actions', 'manage', 'inboxes']
+  const order = ['open', 'your inboxes', 'actions', 'manage', 'inboxes']
   const map: Record<string, Cmd[]> = {}
   filtered.value.forEach((c) => { (map[c.group] ||= []).push(c) })
   return order.filter((g) => map[g]?.length).map((g) => ({ name: g, items: map[g]! }))
@@ -136,7 +144,7 @@ defineExpose({ show, close, isOpen: () => open.value })
             @click="c.run(); open = false"
           >
             <component :is="c.icon" />
-            <span :class="c.group === 'inboxes' ? 'font-mono' : ''">{{ c.title }}</span>
+            <span :class="c.group === 'inboxes' || c.group === 'your inboxes' ? 'font-mono' : ''">{{ c.title }}</span>
             <span v-if="c.sub" class="ml-auto font-mono text-[11px] text-muted-foreground">{{ c.sub }}</span>
           </button>
         </template>

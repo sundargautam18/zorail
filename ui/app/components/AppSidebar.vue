@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import {
   Inbox, AtSign, Globe, KeyRound, Settings2, ChevronsUpDown, MoreHorizontal,
-  LogOut, LogIn, type LucideIcon,
+  LogOut, LogIn, Pin, X, type LucideIcon,
 } from 'lucide-vue-next'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Tip } from '@/components/ui/tooltip'
@@ -24,6 +24,22 @@ function isActive(item: { key: Section; path: string }) {
   // The inbox detail route (/inbox/…) still highlights Inboxes.
   if (item.key === 'inboxes') return route.path === '/' || route.path.startsWith('/inbox')
   return route.path === item.path
+}
+
+// Saved inboxes (pinned + recently opened) for one-click switching.
+const SIDEBAR_LIMIT = 10
+const saved = computed(() => z.savedInboxes().slice(0, SIDEBAR_LIMIT))
+const moreSaved = computed(() => Math.max(0, z.savedInboxes().length - SIDEBAR_LIMIT))
+function isOpenInbox(inbox: string) {
+  return route.path.startsWith('/inbox') && state.inbox === inbox
+}
+function localPart(inbox: string) {
+  const at = inbox.indexOf('@')
+  return at < 0 ? inbox : inbox.slice(0, at)
+}
+function domainPart(inbox: string) {
+  const at = inbox.indexOf('@')
+  return at < 0 ? '' : inbox.slice(at)
 }
 
 const orgInitial = computed(() => (state.organization || 'Z').slice(0, 1).toUpperCase())
@@ -54,7 +70,7 @@ const userInitial = computed(() => (state.user?.email || '?').slice(0, 1).toUppe
     </div>
 
     <!-- nav -->
-    <nav class="flex-1 space-y-0.5 px-2.5">
+    <nav class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5">
       <Tip v-for="item in nav" :key="item.key" :label="item.label" side="right">
         <button
           class="group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-all duration-200 active:scale-[0.98] max-[860px]:justify-center"
@@ -75,6 +91,45 @@ const userInitial = computed(() => (state.user?.email || '?').slice(0, 1).toUppe
           <span class="max-[860px]:hidden">{{ item.label }}</span>
         </button>
       </Tip>
+
+      <!-- saved inboxes: switch without retyping -->
+      <div v-if="saved.length" class="pt-4 max-[860px]:hidden">
+        <div class="flex items-center justify-between px-2.5 pb-1">
+          <span class="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">Your inboxes</span>
+          <button
+            v-if="state.inbox"
+            class="rounded px-1 text-[10.5px] text-muted-foreground transition-colors hover:text-foreground"
+            title="Switch inbox (i)"
+            @click="state.switcherOpen = true"
+          ><kbd>i</kbd></button>
+        </div>
+        <div
+          v-for="inbox in saved" :key="inbox"
+          class="group/ib relative flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] transition-colors"
+          :class="isOpenInbox(inbox)
+            ? 'bg-muted text-foreground'
+            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'"
+          :title="inbox"
+          @click="z.openInbox(inbox)"
+        >
+          <Pin v-if="z.isPinned(inbox)" class="size-3 shrink-0" />
+          <span v-else class="size-1.5 shrink-0 rounded-full" :class="isOpenInbox(inbox) ? 'bg-foreground' : 'bg-border'" />
+          <span class="min-w-0 flex-1 truncate font-mono">
+            {{ localPart(inbox) }}<span class="text-muted-foreground/60">{{ domainPart(inbox) !== '@' + state.config.domain ? domainPart(inbox) : '' }}</span>
+          </span>
+          <span v-if="z.inboxCount(inbox)" class="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-foreground group-hover/ib:hidden">{{ z.inboxCount(inbox) }}</span>
+          <button
+            class="hidden shrink-0 rounded p-0.5 text-muted-foreground hover:text-danger group-hover/ib:block"
+            title="Remove from list"
+            @click.stop="z.removeRecent(inbox)"
+          ><X class="size-3" /></button>
+        </div>
+        <button
+          v-if="moreSaved"
+          class="w-full px-2.5 py-1 text-left text-[11.5px] text-muted-foreground hover:text-foreground"
+          @click="state.inbox ? (state.switcherOpen = true) : navigateTo('/')"
+        >+ {{ moreSaved }} more</button>
+      </div>
     </nav>
 
     <!-- user footer -->

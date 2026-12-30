@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Inbox, AtSign, ArrowRight, CornerDownLeft } from 'lucide-vue-next'
+import { Inbox, AtSign, ArrowRight, CornerDownLeft, Pin, PinOff, X } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -26,6 +26,9 @@ function newAddress() {
   z.copy(a, 'address generated + copied')
   z.openInbox(a)
 }
+
+// Inboxes you've opened before: pinned first, then most recent.
+const saved = computed(() => z.savedInboxes())
 
 // Landing has no open inbox — drop inbox state so polling doesn't keep fetching.
 onMounted(() => z.leaveInbox())
@@ -86,6 +89,40 @@ onMounted(() => z.leaveInbox())
           </button>
         </Transition>
       </div>
+
+      <!-- saved inboxes: reopen without retyping -->
+      <section v-if="saved.length" class="mt-10 w-full max-w-[480px]">
+        <div class="mb-2 px-1 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">Your inboxes</div>
+        <ul class="overflow-hidden rounded-xl border bg-[var(--bg-elevated)]">
+          <li
+            v-for="inbox in saved" :key="inbox"
+            class="group/ib flex cursor-pointer items-center gap-2.5 border-b border-border-subtle px-3.5 py-2.5 transition-colors last:border-b-0 hover:bg-muted/50"
+            @click="z.openInbox(inbox)"
+          >
+            <Pin v-if="z.isPinned(inbox)" class="size-3.5 shrink-0 text-muted-foreground" />
+            <Inbox v-else class="size-3.5 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate font-mono text-[13px]">{{ inbox }}</span>
+            <span class="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground group-hover/ib:hidden">
+              {{ z.inboxCount(inbox) }} msg
+            </span>
+            <span class="hidden shrink-0 items-center gap-0.5 group-hover/ib:flex">
+              <button
+                class="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                :title="z.isPinned(inbox) ? 'Unpin' : 'Pin to top'"
+                @click.stop="z.togglePin(inbox)"
+              >
+                <PinOff v-if="z.isPinned(inbox)" class="size-3.5" /><Pin v-else class="size-3.5" />
+              </button>
+              <button
+                class="rounded p-1 text-muted-foreground hover:bg-background hover:text-danger"
+                title="Remove from list"
+                @click.stop="z.removeRecent(inbox)"
+              ><X class="size-3.5" /></button>
+              <ArrowRight class="ml-0.5 size-3.5 text-muted-foreground" />
+            </span>
+          </li>
+        </ul>
+      </section>
     </div>
   </div>
 </template>

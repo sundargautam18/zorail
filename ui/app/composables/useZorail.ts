@@ -32,8 +32,9 @@ export interface Address {
 const LS = {
   token: 'zorail_token', theme: 'zorail_theme', accent: 'zorail_accent',
   images: 'zorail_images', read: 'zorail_read', pins: 'zorail_pins', auto: 'zorail_auto',
-  user: 'zorail_user',
+  user: 'zorail_user', recents: 'zorail_recents',
 }
+const MAX_RECENTS = 20
 
 // 'neutral' is the default and intentionally monochrome — it sets no
 // --accent-color, so the theme-aware CSS fallback (near-white on dark,
@@ -63,6 +64,10 @@ const state = reactive({
   loadImages: false,
   read: new Set<string>(),
   pins: new Set<string>(),
+  // inboxes this browser has opened, most recent first (persisted)
+  recents: [] as string[],
+  // inbox switcher popover (header), toggled by the `i` shortcut too
+  switcherOpen: false,
   loadingInbox: false,
   loadingMsg: false,
   searchQuery: '',
@@ -178,6 +183,7 @@ async function enterInbox(inbox: string) {
 }
 function leaveInbox() {
   state.inbox = ''
+  state.switcherOpen = false
   state.current = null
   state.messages = []
   state.searchQuery = ''
@@ -253,12 +259,30 @@ function togglePin(inbox: string) {
 }
 function isPinned(inbox: string) { return state.pins.has(inbox) }
 
-const recents: string[] = []
-function pushRecent(inbox: string) {
-  const i = recents.indexOf(inbox); if (i >= 0) recents.splice(i, 1)
-  recents.unshift(inbox); recents.length = Math.min(recents.length, 8)
+// ---- saved inboxes (recently opened + pinned), for quick switching ----
+function persistRecents() {
+  if (import.meta.client) localStorage.setItem(LS.recents, JSON.stringify(state.recents))
 }
-function recentInboxes(): string[] { return [...recents] }
+function pushRecent(inbox: string) {
+  if (!inbox) return
+  state.recents = [inbox, ...state.recents.filter((r) => r !== inbox)].slice(0, MAX_RECENTS)
+  persistRecents()
+}
+function removeRecent(inbox: string) {
+  state.recents = state.recents.filter((r) => r !== inbox)
+  persistRecents()
+  if (state.pins.has(inbox)) togglePin(inbox)
+}
+function recentInboxes(): string[] { return [...state.recents] }
+// savedInboxes: pinned first (in pin order), then the rest by recency.
+function savedInboxes(): string[] {
+  const pinned = [...state.pins]
+  return [...pinned, ...state.recents.filter((r) => !state.pins.has(r))]
+}
+// inboxCount: message count from the server's inbox list (0 if unknown/empty).
+function inboxCount(inbox: string): number {
+  return state.inboxes.find((ib) => ib.inbox === inbox)?.message_count ?? 0
+}
 
 // ---- settings ----
 function applyTheme() {
@@ -446,6 +470,10 @@ function init() {
     state.autoRefresh = localStorage.getItem(LS.auto) !== 'false'
     state.read = loadSet(LS.read)
     state.pins = loadSet(LS.pins)
+    try {
+      const r = JSON.parse(localStorage.getItem(LS.recents) || '[]')
+      state.recents = Array.isArray(r) ? r.filter((x) => typeof x === 'string').slice(0, MAX_RECENTS) : []
+    } catch { state.recents = [] }
     try { state.user = JSON.parse(localStorage.getItem(LS.user) || 'null') } catch { state.user = null }
     applyTheme(); applyAccent()
   }
@@ -458,7 +486,7 @@ export function useZorail() {
     state, init,
     loadConfig, loadInboxes, loadMessages, openInbox, closeInbox, enterInbox, leaveInbox, setSection, openMessage, deleteMessage, clearInbox, search,
     attachmentURL, rawURL, generateAddress,
-    markRead, isRead, inboxUnread, togglePin, isPinned, recentInboxes,
+    markRead, isRead, inboxUnread, togglePin, isPinned, recentInboxes, savedInboxes, removeRecent, inboxCount,
     setTheme, setAccent, setToken, toggleImages, toggleAuto, accentList,
     toast, copy, startPolling, stopPolling,
     // multi-tenant
